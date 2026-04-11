@@ -26,6 +26,11 @@ class ParseResult:
         return [e.key for e in self.entries if not e.is_comment and not e.is_blank]
 
 
+# Strips an unquoted inline comment from a raw value string.
+# Matches whitespace followed by '#' and anything after, but only when the
+# value is not already surrounded by quotes (handled separately).
+_INLINE_COMMENT_RE = re.compile(r"(?:^|(?<=\S))[ \t]+#.*$")
+
 # Matches: KEY=value, KEY="value", KEY='value', export KEY=value
 _ENTRY_RE = re.compile(
     r"""^
@@ -81,9 +86,12 @@ def parse_env_file(path: Path) -> ParseResult:
         m = _ENTRY_RE.match(line)
         if m:
             key, val = m.group(1), m.group(2).strip()
-            # Remove inline comment (unquoted # after value)
+            # Remove inline comment — only for unquoted values.
+            # Use a regex that requires whitespace before '#' so URLs
+            # containing bare '#' (e.g. https://host/path#anchor) are
+            # not accidentally truncated.
             if val and not (val[0] in ('"', "'") and val.endswith(val[0])):
-                val = val.split(" #")[0].split("\t#")[0].rstrip()
+                val = _INLINE_COMMENT_RE.sub("", val).rstrip()
             val = _strip_quotes(val)
             result.entries.append(
                 EnvEntry(key=key, value=val, line_num=line_num, raw=raw)
