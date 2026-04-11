@@ -68,3 +68,21 @@ def test_keys_property(tmp_path):
 def test_file_not_found():
     result = parse_env_file(Path("/nonexistent/.env"))
     assert len(result.errors) > 0
+
+
+def test_inline_comment_preserves_hash_in_value(tmp_path):
+    """A '#' not preceded by whitespace must NOT be treated as a comment.
+
+    Old code: val.split(' #')[0] would incorrectly chop
+    'postgres://host/db#sslmode=require' at the bare '#'.
+    """
+    f = write_env(tmp_path, "DATABASE_URL=postgres://host/db#sslmode=require\n")
+    result = parse_env_file(f)
+    assert result.entries[0].value == "postgres://host/db#sslmode=require"
+
+
+def test_inline_comment_with_whitespace_before_hash(tmp_path):
+    """A '#' preceded by whitespace should still be stripped as a comment."""
+    f = write_env(tmp_path, "PORT=8080 # web port\n")
+    result = parse_env_file(f)
+    assert result.entries[0].value == "8080"
