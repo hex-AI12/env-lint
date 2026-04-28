@@ -80,11 +80,24 @@ def main(argv: list[str] | None = None) -> int:
     example_path: Path | None = None
     if args.example:
         example_path = Path(args.example)
+        if not example_path.exists():
+            print(
+                colorize(f"Error: example file not found: {example_path}", _RED, args.no_color),
+                file=sys.stderr,
+            )
+            return 2
     else:
         # Auto-detect: look for .env.example next to the env file
         candidate = env_path.parent / ".env.example"
         if candidate.exists():
             example_path = candidate
+
+    if args.undocumented and example_path is None:
+        print(
+            colorize("Error: --undocumented requires --example or a sibling .env.example", _RED, args.no_color),
+            file=sys.stderr,
+        )
+        return 2
 
     issues = lint(
         env_path,
